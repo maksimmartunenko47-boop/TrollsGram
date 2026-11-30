@@ -1,244 +1,185 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Темы и оформление
-
-enum AppTheme: String, CaseIterable, Identifiable, Codable {
-    case telegramDark = "Тёмная"
-    case telegramDay = "Светлая"
-    case amoledMidnight = "Полночь"
-    case trollNeon = "Неоновый тролль"
-    case emerald = "Изумрудная"
+enum TGThemeStyle: String, CaseIterable, Identifiable, Codable {
+    case dark = "Тёмная"
+    case nightBlue = "Тёмно-синяя"
+    case light = "Светлая"
 
     var id: String { rawValue }
 
     var isDark: Bool {
-        self != .telegramDay
+        self != .light
     }
 
-    var backgroundColor: Color {
+    var bg: Color {
         switch self {
-        case .telegramDark: return Color(red: 0.08, green: 0.11, blue: 0.15)
-        case .telegramDay: return Color(red: 0.95, green: 0.96, blue: 0.98)
-        case .amoledMidnight: return Color.black
-        case .trollNeon: return Color(red: 0.06, green: 0.05, blue: 0.14)
-        case .emerald: return Color(red: 0.05, green: 0.12, blue: 0.10)
+        case .dark: return Color(red: 0.06, green: 0.06, blue: 0.07)
+        case .nightBlue: return Color(red: 0.09, green: 0.13, blue: 0.18)
+        case .light: return Color(red: 0.94, green: 0.95, blue: 0.96)
         }
     }
 
-    var secondaryBackgroundColor: Color {
+    var surface: Color {
         switch self {
-        case .telegramDark: return Color(red: 0.13, green: 0.17, blue: 0.22)
-        case .telegramDay: return Color.white
-        case .amoledMidnight: return Color(red: 0.08, green: 0.08, blue: 0.09)
-        case .trollNeon: return Color(red: 0.12, green: 0.09, blue: 0.24)
-        case .emerald: return Color(red: 0.09, green: 0.20, blue: 0.17)
+        case .dark: return Color(red: 0.11, green: 0.11, blue: 0.12)
+        case .nightBlue: return Color(red: 0.13, green: 0.19, blue: 0.26)
+        case .light: return Color.white
         }
     }
 
-    var incomingBubbleColor: Color {
+    var incomingBubble: Color {
         switch self {
-        case .telegramDark: return Color(red: 0.16, green: 0.21, blue: 0.27)
-        case .telegramDay: return Color(red: 0.90, green: 0.92, blue: 0.95)
-        case .amoledMidnight: return Color(red: 0.13, green: 0.13, blue: 0.15)
-        case .trollNeon: return Color(red: 0.18, green: 0.13, blue: 0.34)
-        case .emerald: return Color(red: 0.13, green: 0.27, blue: 0.22)
+        case .dark: return Color(red: 0.15, green: 0.15, blue: 0.17)
+        case .nightBlue: return Color(red: 0.17, green: 0.24, blue: 0.32)
+        case .light: return Color.white
         }
     }
 
-    var primaryTextColor: Color {
-        isDark ? Color.white : Color(red: 0.08, green: 0.09, blue: 0.12)
+    var textPrimary: Color {
+        isDark ? .white : Color(red: 0.07, green: 0.08, blue: 0.09)
     }
 
-    var secondaryTextColor: Color {
-        isDark ? Color(white: 0.66) : Color(white: 0.42)
+    var textSecondary: Color {
+        isDark ? Color(white: 0.58) : Color(white: 0.45)
+    }
+
+    var divider: Color {
+        isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.08)
     }
 }
 
-enum AccentChoice: String, CaseIterable, Identifiable, Codable {
-    case telegramBlue = "Синий TG"
+enum TGAccent: String, CaseIterable, Identifiable, Codable {
+    case sky = "Небесный"
     case violet = "Фиолетовый"
-    case emerald = "Изумрудный"
-    case tangerine = "Оранжевый"
-    case pink = "Неоновый розовый"
+    case mint = "Мятный"
+    case amber = "Янтарный"
 
     var id: String { rawValue }
 
     var color: Color {
         switch self {
-        case .telegramBlue: return Color(red: 0.16, green: 0.56, blue: 0.95)
-        case .violet: return Color(red: 0.52, green: 0.36, blue: 0.96)
-        case .emerald: return Color(red: 0.12, green: 0.72, blue: 0.50)
-        case .tangerine: return Color(red: 0.96, green: 0.50, blue: 0.16)
-        case .pink: return Color(red: 0.92, green: 0.25, blue: 0.62)
+        case .sky: return Color(red: 0.20, green: 0.56, blue: 0.94)
+        case .violet: return Color(red: 0.48, green: 0.36, blue: 0.95)
+        case .mint: return Color(red: 0.16, green: 0.72, blue: 0.56)
+        case .amber: return Color(red: 0.92, green: 0.56, blue: 0.16)
         }
     }
 }
 
-enum ChatWallpaperStyle: String, CaseIterable, Identifiable, Codable {
-    case gradient = "Градиент"
-    case grid = "Сетка"
-    case solid = "Сплошной"
-
-    var id: String { rawValue }
-}
-
-enum MessageFontSize: String, CaseIterable, Identifiable, Codable {
-    case compact = "Мелкий"
-    case regular = "Обычный"
-    case large = "Крупный"
+enum TGBubbleRadius: String, CaseIterable, Identifiable, Codable {
+    case tgClassic = "Классический"
+    case soft = "Мягкий"
 
     var id: String { rawValue }
 
-    var pointSize: CGFloat {
+    var value: CGFloat {
         switch self {
-        case .compact: return 14
-        case .regular: return 16
-        case .large: return 19
+        case .tgClassic: return 16
+        case .soft: return 22
         }
     }
 }
 
-enum ChatFolder: String, CaseIterable, Identifiable {
-    case all = "Все"
-    case direct = "Личные"
-    case channels = "Каналы и чаты"
-    case unread = "Непрочитанные"
-    case saved = "Избранное"
-
-    var id: String { rawValue }
-}
-
-// MARK: - Профиль, контакты и сообщения
-
-struct UserProfile: Codable, Equatable {
-    var displayName: String
+struct TGAccount: Codable, Equatable {
+    var name: String
+    var surname: String
     var username: String
     var bio: String
+    var phoneOrTag: String
     var avatarSymbol: String
-    var avatarColors: [Double]
-    var statusNote: String
-    var isOnline: Bool
-    var isLoggedIn: Bool
+    var avatarHue: Double
 
-    var normalizedUsername: String {
-        let cleaned = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let withoutAt = cleaned.hasPrefix("@") ? String(cleaned.dropFirst()) : cleaned
-        return withoutAt.isEmpty ? "troll_user" : withoutAt
+    var fullName: String {
+        let combined = "\(name) \(surname)".trimmingCharacters(in: .whitespacesAndNewlines)
+        return combined.isEmpty ? "Пользователь" : combined
     }
 
-    var displayUsername: String {
-        "@\(normalizedUsername)"
+    var cleanHandle: String {
+        let raw = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let stripped = raw.hasPrefix("@") ? String(raw.dropFirst()) : raw
+        let filtered = stripped.filter { $0.isLetter || $0.isNumber || $0 == "_" }
+        return filtered.isEmpty ? "trollsgram_user" : String(filtered)
     }
 
-    var avatarGradient: LinearGradient {
-        let c1 = Color(hue: avatarColors.indices.contains(0) ? avatarColors[0] : 0.58, saturation: 0.72, brightness: 0.88)
-        let c2 = Color(hue: avatarColors.indices.contains(1) ? avatarColors[1] : 0.72, saturation: 0.78, brightness: 0.76)
-        return LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing)
+    var handleWithAt: String {
+        "@\(cleanHandle)"
     }
 }
 
-struct ChatContact: Identifiable, Codable, Equatable {
+struct TGPeer: Identifiable, Codable, Equatable {
     let id: UUID
-    var name: String
+    var title: String
     var username: String
     var bio: String
     var avatarSymbol: String
     var hue: Double
     var isOnline: Bool
-    var lastSeenText: String
-    var isChannel: Bool
 
-    var formattedUsername: String {
-        let clean = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let body = clean.hasPrefix("@") ? String(clean.dropFirst()) : clean
-        return "@\(body)"
+    var handleWithAt: String {
+        let raw = username.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let stripped = raw.hasPrefix("@") ? String(raw.dropFirst()) : raw
+        return "@\(stripped)"
     }
 }
 
-struct ChatMessage: Identifiable, Codable, Equatable {
+struct TGMessage: Identifiable, Codable, Equatable {
     let id: UUID
+    let senderHandle: String
     let senderName: String
-    let senderUsername: String
     let text: String
-    let timestamp: Date
+    let date: Date
     let isOutgoing: Bool
-    var isRead: Bool
-    var reactions: [String: Int]
-    var replySnippet: String?
+    var isDelivered: Bool
 
-    var formattedTime: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: timestamp)
+    var timeLabel: String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: date)
     }
 }
 
-struct ChatThread: Identifiable, Codable, Equatable {
+struct TGChat: Identifiable, Codable, Equatable {
     let id: UUID
-    var contact: ChatContact
-    var messages: [ChatMessage]
-    var unreadCount: Int
+    var peer: TGPeer
+    var messages: [TGMessage]
+    var unread: Int
     var isPinned: Bool
     var isMuted: Bool
-    var isArchived: Bool
-    var isSavedMessages: Bool
-    var pinnedMessageText: String?
 
-    var lastMessagePreview: String {
-        if let last = messages.last {
-            return last.isOutgoing ? "Вы: \(last.text)" : last.text
-        }
-        return "Нажмите, чтобы начать переписку"
+    var previewText: String {
+        guard let last = messages.last else { return "Нет сообщений" }
+        return last.isOutgoing ? "Вы: \(last.text)" : last.text
     }
 
-    var lastActivityDate: Date {
-        messages.last?.timestamp ?? Date()
+    var lastDate: Date {
+        messages.last?.date ?? Date.distantPast
     }
 }
 
-enum CallDirection: String, Codable {
-    case outgoing = "Исходящий"
-    case incoming = "Входящий"
-    case missed = "Пропущенный"
-}
-
-struct CallRecord: Identifiable, Codable, Equatable {
+struct TGCallEntry: Identifiable, Codable, Equatable {
     let id: UUID
-    let contact: ChatContact
-    let direction: CallDirection
+    let peer: TGPeer
+    let isOutgoing: Bool
     let isVideo: Bool
-    let timestamp: Date
-    let durationSeconds: Int
+    let date: Date
+    let durationSec: Int
 
-    var formattedDuration: String {
-        guard durationSeconds > 0 else { return direction == .missed ? "Не ответил" : "0:00" }
-        let m = durationSeconds / 60
-        let s = durationSeconds % 60
-        return String(format: "%d:%02d", m, s)
-    }
-
-    var formattedDate: String {
-        let f = DateFormatter()
-        f.dateStyle = .short
-        f.timeStyle = .short
-        return f.string(from: timestamp)
+    var durationText: String {
+        if durationSec <= 0 { return isOutgoing ? "Отменён" : "Пропущенный" }
+        return String(format: "%d:%02d", durationSec / 60, durationSec % 60)
     }
 }
 
-struct AppSettings: Codable, Equatable {
-    var theme: AppTheme = .telegramDark
-    var accent: AccentChoice = .telegramBlue
-    var wallpaperStyle: ChatWallpaperStyle = .gradient
-    var fontSize: MessageFontSize = .regular
-    var showAvatarsInChat: Bool = true
-    var compactChatList: Bool = false
-    var soundEnabled: Bool = true
-    var hapticEnabled: Bool = true
-    var messagePreviewEnabled: Bool = true
-    var autoReconnectWebSocket: Bool = true
-    var dataSaverMode: Bool = false
-    var trollModeEnabled: Bool = true
-    var hideOnlineStatus: Bool = false
-    var backendURL: String = "wss://trollsgram.onrender.com"
+struct TGSettings: Codable, Equatable {
+    var theme: TGThemeStyle = .dark
+    var accent: TGAccent = .sky
+    var bubbleRadius: TGBubbleRadius = .tgClassic
+    var fontSize: Double = 16
+    var showChatAvatars: Bool = true
+    var sendOnEnter: Bool = true
+    var autoReconnect: Bool = true
+    var showOnlineStatus: Bool = true
+    var compactRows: Bool = false
+    var serverURL: String = "wss://trollsgram.onrender.com"
 }
