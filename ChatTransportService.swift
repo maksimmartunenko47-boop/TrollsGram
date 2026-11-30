@@ -14,6 +14,7 @@ struct WirePacket: Codable {
     let senderName: String?
     let to: String?
     let text: String?
+    let delivered: Bool?
 }
 
 @MainActor
@@ -33,6 +34,7 @@ final class ChatTransportService: ObservableObject {
 
     var onIncomingMessage: ((_ fromHandle: String, _ senderName: String, _ text: String) -> Void)?
     var onIncomingTyping: ((_ fromHandle: String) -> Void)?
+    var onDeliveryStatus: ((_ toHandle: String, _ delivered: Bool) -> Void)?
 
     func updateIdentity(endpoint: String, handle: String, name: String, autoReconnect: Bool) {
         let cleanEndpoint = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -60,7 +62,6 @@ final class ChatTransportService: ObservableObject {
         self.task = ws
         ws.resume()
 
-        // Регистрируем свой @username на сервере сразу после открытия сокета
         sendPacket([
             "type": "register",
             "from": registeredHandle,
@@ -179,6 +180,8 @@ final class ChatTransportService: ObservableObject {
             } else if packet.type == "message", let text = packet.text, !text.isEmpty, !sender.isEmpty {
                 let name = packet.senderName ?? sender
                 self.onIncomingMessage?(sender, name, text)
+            } else if packet.type == "delivery_status", let to = packet.to {
+                self.onDeliveryStatus?(to, packet.delivered ?? false)
             }
         }
     }
