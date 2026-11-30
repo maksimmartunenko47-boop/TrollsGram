@@ -50,11 +50,12 @@ final class MessengerViewModel: ObservableObject {
     ]
 
     init() {
+        let loadedProfile: UserProfile
         if let data = UserDefaults.standard.data(forKey: profileKey),
            let saved = try? JSONDecoder().decode(UserProfile.self, from: data) {
-            self.profile = saved
+            loadedProfile = saved
         } else {
-            self.profile = UserProfile(
+            loadedProfile = UserProfile(
                 displayName: "Максим",
                 username: "@maksim_troll",
                 bio: "Собираю TrollsGram без Mac и Xcode • Люблю кастомные темы и фичи",
@@ -65,13 +66,16 @@ final class MessengerViewModel: ObservableObject {
                 isLoggedIn: true
             )
         }
+        self.profile = loadedProfile
 
+        let loadedSettings: AppSettings
         if let data = UserDefaults.standard.data(forKey: settingsKey),
            let saved = try? JSONDecoder().decode(AppSettings.self, from: data) {
-            self.settings = saved
+            loadedSettings = saved
         } else {
-            self.settings = AppSettings()
+            loadedSettings = AppSettings()
         }
+        self.settings = loadedSettings
 
         let seedContacts: [ChatContact] = [
             ChatContact(
@@ -121,91 +125,95 @@ final class MessengerViewModel: ObservableObject {
         ]
         self.knownContacts = seedContacts
 
+        let initialUsername = loadedProfile.displayUsername
+        let initialDisplayName = loadedProfile.displayName
+        let savedMeContact = ChatContact(
+            id: UUID(),
+            name: "Избранное",
+            username: initialUsername,
+            bio: "Личные заметки, ссылки и важные сообщения",
+            avatarSymbol: "bookmark.fill",
+            hue: 0.55,
+            isOnline: true,
+            lastSeenText: "облако",
+            isChannel: false
+        )
+        let now = Date()
+        let defaultThreads: [ChatThread] = [
+            ChatThread(
+                id: UUID(),
+                contact: savedMeContact,
+                messages: [
+                    ChatMessage(id: UUID(), senderName: initialDisplayName, senderUsername: initialUsername, text: "Здесь хранятся заметки и быстрые ссылки.", timestamp: now.addingTimeInterval(-3600), isOutgoing: true, isRead: true, reactions: ["🔥": 1], replySnippet: nil)
+                ],
+                unreadCount: 0,
+                isPinned: true,
+                isMuted: false,
+                isArchived: false,
+                isSavedMessages: true,
+                pinnedMessageText: "Личное пространство для заметок"
+            ),
+            ChatThread(
+                id: UUID(),
+                contact: seedContacts[0],
+                messages: [
+                    ChatMessage(id: UUID(), senderName: "Артём", senderUsername: "@artem_dev", text: "Привет! Я поставил юз @artem_dev — напиши мне и проверь звонок.", timestamp: now.addingTimeInterval(-1800), isOutgoing: false, isRead: true, reactions: ["👍": 1], replySnippet: nil),
+                    ChatMessage(id: UUID(), senderName: initialDisplayName, senderUsername: initialUsername, text: "Вижу тебя! Сейчас протестирую темы, реакции и звонок.", timestamp: now.addingTimeInterval(-1200), isOutgoing: true, isRead: true, reactions: [:], replySnippet: nil)
+                ],
+                unreadCount: 1,
+                isPinned: true,
+                isMuted: false,
+                isArchived: false,
+                isSavedMessages: false,
+                pinnedMessageText: "Договорились потестить звонки и @username"
+            ),
+            ChatThread(
+                id: UUID(),
+                contact: seedContacts[1],
+                messages: [
+                    ChatMessage(id: UUID(), senderName: "TrollsGram Changelog", senderUsername: "@trollsgram_news", text: "Добавлены 5 тем оформления, папки чатов, поиск по @username и экран звонков.", timestamp: now.addingTimeInterval(-7200), isOutgoing: false, isRead: false, reactions: ["🎉": 3], replySnippet: nil)
+                ],
+                unreadCount: 2,
+                isPinned: false,
+                isMuted: false,
+                isArchived: false,
+                isSavedMessages: false,
+                pinnedMessageText: nil
+            ),
+            ChatThread(
+                id: UUID(),
+                contact: seedContacts[2],
+                messages: [
+                    ChatMessage(id: UUID(), senderName: "Лиза", senderUsername: "@liza_ui", text: "Попробуй тему «Неоновый тролль» или «Полночь» в настройках!", timestamp: now.addingTimeInterval(-5400), isOutgoing: false, isRead: false, reactions: [:], replySnippet: nil)
+                ],
+                unreadCount: 1,
+                isPinned: false,
+                isMuted: false,
+                isArchived: false,
+                isSavedMessages: false,
+                pinnedMessageText: nil
+            ),
+            ChatThread(
+                id: UUID(),
+                contact: seedContacts[3],
+                messages: [
+                    ChatMessage(id: UUID(), senderName: "Денис", senderUsername: "@denis_net", text: "Сокет на Render настроен, при обрыве связи клиент мягко уходит в локальный режим.", timestamp: now.addingTimeInterval(-900), isOutgoing: false, isRead: true, reactions: [:], replySnippet: nil)
+                ],
+                unreadCount: 0,
+                isPinned: false,
+                isMuted: true,
+                isArchived: false,
+                isSavedMessages: false,
+                pinnedMessageText: nil
+            )
+        ]
+
         if let data = UserDefaults.standard.data(forKey: threadsKey),
            let saved = try? JSONDecoder().decode([ChatThread].self, from: data),
            !saved.isEmpty {
             self.threads = saved
         } else {
-            let savedMeContact = ChatContact(
-                id: UUID(),
-                name: "Избранное",
-                username: self.profile.displayUsername,
-                bio: "Личные заметки, ссылки и важные сообщения",
-                avatarSymbol: "bookmark.fill",
-                hue: 0.55,
-                isOnline: true,
-                lastSeenText: "облако",
-                isChannel: false
-            )
-            let now = Date()
-            self.threads = [
-                ChatThread(
-                    id: UUID(),
-                    contact: savedMeContact,
-                    messages: [
-                        ChatMessage(id: UUID(), senderName: "Максим", senderUsername: self.profile.displayUsername, text: "Здесь хранятся заметки и быстрые ссылки.", timestamp: now.addingTimeInterval(-3600), isOutgoing: true, isRead: true, reactions: ["🔥": 1], replySnippet: nil)
-                    ],
-                    unreadCount: 0,
-                    isPinned: true,
-                    isMuted: false,
-                    isArchived: false,
-                    isSavedMessages: true,
-                    pinnedMessageText: "Личное пространство для заметок"
-                ),
-                ChatThread(
-                    id: UUID(),
-                    contact: seedContacts[0],
-                    messages: [
-                        ChatMessage(id: UUID(), senderName: "Артём", senderUsername: "@artem_dev", text: "Привет! Я поставил юз @artem_dev — напиши мне и проверь звонок.", timestamp: now.addingTimeInterval(-1800), isOutgoing: false, isRead: true, reactions: ["👍": 1], replySnippet: nil),
-                        ChatMessage(id: UUID(), senderName: "Максим", senderUsername: self.profile.displayUsername, text: "Вижу тебя! Сейчас протестирую темы, реакции и звонок.", timestamp: now.addingTimeInterval(-1200), isOutgoing: true, isRead: true, reactions: [:], replySnippet: nil)
-                    ],
-                    unreadCount: 1,
-                    isPinned: true,
-                    isMuted: false,
-                    isArchived: false,
-                    isSavedMessages: false,
-                    pinnedMessageText: "Договорились потестить звонки и @username"
-                ),
-                ChatThread(
-                    id: UUID(),
-                    contact: seedContacts[1],
-                    messages: [
-                        ChatMessage(id: UUID(), senderName: "TrollsGram Changelog", senderUsername: "@trollsgram_news", text: "Добавлены 5 тем оформления, папки чатов, поиск по @username и экран звонков.", timestamp: now.addingTimeInterval(-7200), isOutgoing: false, isRead: false, reactions: ["🎉": 3], replySnippet: nil)
-                    ],
-                    unreadCount: 2,
-                    isPinned: false,
-                    isMuted: false,
-                    isArchived: false,
-                    isSavedMessages: false,
-                    pinnedMessageText: nil
-                ),
-                ChatThread(
-                    id: UUID(),
-                    contact: seedContacts[2],
-                    messages: [
-                        ChatMessage(id: UUID(), senderName: "Лиза", senderUsername: "@liza_ui", text: "Попробуй тему «Неоновый тролль» или «Полночь» в настройках!", timestamp: now.addingTimeInterval(-5400), isOutgoing: false, isRead: false, reactions: [:], replySnippet: nil)
-                    ],
-                    unreadCount: 1,
-                    isPinned: false,
-                    isMuted: false,
-                    isArchived: false,
-                    isSavedMessages: false,
-                    pinnedMessageText: nil
-                ),
-                ChatThread(
-                    id: UUID(),
-                    contact: seedContacts[3],
-                    messages: [
-                        ChatMessage(id: UUID(), senderName: "Денис", senderUsername: "@denis_net", text: "Сокет на Render настроен, при обрыве связи клиент мягко уходит в локальный режим.", timestamp: now.addingTimeInterval(-900), isOutgoing: false, isRead: true, reactions: [:], replySnippet: nil)
-                    ],
-                    unreadCount: 0,
-                    isPinned: false,
-                    isMuted: true,
-                    isArchived: false,
-                    isSavedMessages: false,
-                    pinnedMessageText: nil
-                )
-            ]
+            self.threads = defaultThreads
         }
 
         if let data = UserDefaults.standard.data(forKey: callsKey),
@@ -213,7 +221,6 @@ final class MessengerViewModel: ObservableObject {
            !saved.isEmpty {
             self.callHistory = saved
         } else {
-            let now = Date()
             self.callHistory = [
                 CallRecord(id: UUID(), contact: seedContacts[0], direction: .outgoing, isVideo: false, timestamp: now.addingTimeInterval(-2400), durationSeconds: 148),
                 CallRecord(id: UUID(), contact: seedContacts[2], direction: .incoming, isVideo: true, timestamp: now.addingTimeInterval(-8600), durationSeconds: 312),
@@ -222,8 +229,8 @@ final class MessengerViewModel: ObservableObject {
         }
 
         bindTransport()
-        transport.configure(endpoint: settings.backendURL, autoReconnect: settings.autoReconnectWebSocket)
-        if !settings.dataSaverMode {
+        transport.configure(endpoint: loadedSettings.backendURL, autoReconnect: loadedSettings.autoReconnectWebSocket)
+        if !loadedSettings.dataSaverMode {
             transport.connect()
         }
     }
