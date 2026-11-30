@@ -1,7 +1,6 @@
 {
-  "name": "trollsgram-server",
+  "name": "trollsgram-ws-server",
   "version": "1.0.0",
-  "description": "WebSocket relay server for TrollsGram",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
