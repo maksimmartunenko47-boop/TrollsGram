@@ -3,9 +3,11 @@ import Combine
 
 @MainActor
 final class MessengerViewModel: ObservableObject {
-    @Published var messages: [ChatMessage] = []
+    @Published var messages: [TGMessage] = []
     @Published var inputText: String = ""
     @Published var senderName: String = "Макс"
+    @Published var senderId: String = UUID().uuidString
+    @Published var chatId: String = "general"
     @Published var serverURLString: String = "wss://trollsgram.onrender.com"
     @Published var isConnected: Bool = false
     @Published var statusText: String = "Готов к подключению"
@@ -38,7 +40,11 @@ final class MessengerViewModel: ObservableObject {
         }
         client.onMessageReceived = { [weak self] message in
             Task { @MainActor in
-                self?.messages.append(message)
+                if let existingIndex = self?.messages.firstIndex(where: { $0.id == message.id }) {
+                    self?.messages[existingIndex] = message
+                } else {
+                    self?.messages.append(message)
+                }
                 self?.isConnected = true
                 self?.statusText = "В сети"
             }
@@ -61,14 +67,18 @@ final class MessengerViewModel: ObservableObject {
         guard !text.isEmpty else { return }
 
         let author = senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Макс" : senderName
-        let message = ChatMessage(
+        let message = TGMessage(
             id: UUID().uuidString,
-            sender: author,
+            chatId: chatId,
+            senderId: senderId,
+            senderName: author,
             text: text,
-            timestamp: Date()
+            timestamp: Date(),
+            deliveryState: .sending
         )
 
         inputText = ""
+        messages.append(message)
         transport?.send(message: message)
     }
 
