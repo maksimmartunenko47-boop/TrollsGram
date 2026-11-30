@@ -22,10 +22,10 @@ final class MessengerViewModel: ObservableObject {
     let transport = ChatTransportService()
     private var callClock: Task<Void, Never>?
 
-    private let accountKey = "tg_real_account_v1"
-    private let settingsKey = "tg_real_settings_v1"
-    private let chatsKey = "tg_real_chats_v1"
-    private let callsKey = "tg_real_calls_v1"
+    private let accountKey = "tg_real_account_v2"
+    private let settingsKey = "tg_real_settings_v2"
+    private let chatsKey = "tg_real_chats_v2"
+    private let callsKey = "tg_real_calls_v2"
 
     let avatarSymbols = [
         "person.fill", "paperplane.fill", "bolt.fill", "star.fill",
@@ -138,6 +138,20 @@ final class MessengerViewModel: ObservableObject {
                 self.typingHandles.remove(normalized)
             }
         }
+
+        transport.onDeliveryStatus = { [weak self] toHandle, delivered in
+            guard let self else { return }
+            let target = self.normalizeHandle(toHandle)
+            if let idx = self.chats.firstIndex(where: { self.normalizeHandle($0.peer.username) == target }),
+               let lastIdx = self.chats[idx].messages.indices.last,
+               self.chats[idx].messages[lastIdx].isOutgoing {
+                self.chats[idx].messages[lastIdx].isDelivered = delivered
+                self.persist()
+            }
+            if !delivered {
+                self.notify("@\(target) сейчас не в сети")
+            }
+        }
     }
 
     var visibleChats: [TGChat] {
@@ -215,7 +229,7 @@ final class MessengerViewModel: ObservableObject {
             text: trimmed,
             date: Date(),
             isOutgoing: true,
-            isDelivered: transport.status == .online
+            isDelivered: false
         )
         chats[idx].messages.append(msg)
 
