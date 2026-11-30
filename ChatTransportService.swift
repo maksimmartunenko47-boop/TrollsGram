@@ -1,188 +1,216 @@
 import Foundation
+import Combine
 
-protocol ChatTransportProtocol {
-    func connect(user: TGUser, onIncomingMessage: @escaping (TGMessage) -> Void)
-    func disconnect()
-    func sendMessage(_ message: TGMessage, completion: @escaping (Result<TGMessage, Error>) -> Void)
+enum TransportConnectionState: String {
+    case disconnected = "Отключён"
+    case connecting = "Подключение..."
+    case connected = "Подключён к серверу"
+    case offlineFallback = "Локальный режим (сервер недоступен)"
 }
 
-final class DemoChatTransport: ChatTransportProtocol {
-    private var currentUser: TGUser?
-    private var onIncomingMessage: ((TGMessage) -> Void)?
-    private var timer: Timer?
-
-    func connect(user: TGUser, onIncomingMessage: @escaping (TGMessage) -> Void) {
-        self.currentUser = user
-        self.onIncomingMessage = onIncomingMessage
-
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let ping = TGMessage(
-                chatId: "global-troll-room",
-                senderId: "bot-max-friend",
-                senderName: "TrollBot",
-                text: "Кто тут живой в TrollGram? Кидай тейк 👇",
-                deliveryState: .sent
-            )
-            DispatchQueue.main.async {
-                self.onIncomingMessage?(ping)
-            }
-        }
-    }
-
-    func disconnect() {
-        timer?.invalidate()
-        timer = nil
-        onIncomingMessage = nil
-    }
-
-    func sendMessage(_ message: TGMessage, completion: @escaping (Result<TGMessage, Error>) -> Void) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.35) {
-            var delivered = message
-            delivered.deliveryState = .sent
-
-            DispatchQueue.main.async {
-                completion(.success(delivered))
-            }
-
-            if message.chatId == "troll-lab-chat" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                    let reply = TGMessage(
-                        chatId: message.chatId,
-                        senderId: "bot-troll",
-                        senderName: "Собеседник",
-                        text: self.makeSmartReply(to: message.text),
-                        deliveryState: .sent
-                    )
-                    DispatchQueue.main.async {
-                        self.onIncomingMessage?(reply)
-                    }
-                }
-            }
-        }
-    }
-
-    private func makeSmartReply(to text: String) -> String {
-        let lower = text.lowercased()
-        if lower.contains("привет") || lower.contains("ку") || lower.contains("здаров") {
-            return "Здарова! Как билд TrollsGram, уже летает?"
-        } else if lower.contains("тест") || lower.contains("проверка") {
-            return "Связь есть, пакет долетел ✅"
-        } else if lower.contains("го") || lower.contains("погнали") {
-            return "Газ! Подключаем реальный сокет и зовём кентов."
-        } else {
-            return "Принято: «\(text)». Пишем дальше!"
-        }
-    }
+struct IncomingSocketPayload: Codable {
+    let type: String?
+    let sender: String?
+    let username: String?
+    let text: String?
+    let chatUsername: String?
 }
 
-private struct ServerEnvelope: Decodable {
-    let type: String
-    let message: TGMessage?
-    let messages: [TGMessage]?
-}
+@MainActor
+final class ChatTransportService: ObservableObject {
+    @Published var connectionState: TransportConnectionState = .disconnected
+    @Published var lastServerEvent: String = "Ожидание подключения"
+    @Published var lastPingDescription: String = "—"
 
-final class WebSocketChatTransport: ChatTransportProtocol {
-    private let serverURL: URL
     private var webSocketTask: URLSessionWebSocketTask?
-    private var onIncomingMessage: ((TGMessage) -> Void)?
-    private var isConnected = false
+    private var receiveTask: Task<Void, Never>?
+    private var reconnectTask: Task<Void, Never>?
+    private var endpointString: String = "wss://trollsgram.onrender.com"
+    private var autoReconnect: Bool = true
 
-    init(serverURL: URL) {
-        self.serverURL = serverURL
+    var onMessageReceived: ((IncomingSocketPayload) -> Void)?
+    var onTypingReceived: ((String) -> Void)?
+
+    func configure(endpoint: String, autoReconnect: Bool) {
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            self.endpointString = trimmed
+        }
+        self.autoReconnect = autoReconnect
     }
 
-    func connect(user: TGUser, onIncomingMessage: @escaping (TGMessage) -> Void) {
-        self.onIncomingMessage = onIncomingMessage
+    func connect() {
+        disconnect(cancelReconnect: false)
+        guard let url = URL(string: endpointString) else {
+            connectionState = .offlineFallback
+            lastServerEvent = "Некорректный адрес сокета"
+            return
+        }
+
+        connectionState = .connecting
+        lastServerEvent = "Подключаемся к \(url.host ?? endpointString)..."
+
         let session = URLSession(configuration: .default)
-        let task = session.webSocketTask(with: serverURL)
+        let task = session.webSocketTask(with: url)
         self.webSocketTask = task
-        self.isConnected = true
         task.resume()
-        listen()
+
+        // Отправляем ping для проверки живости соединения
+        task.sendPing { [weak self] error in
+            Task { @MainActor in
+                guard let self else { return }
+                if let error {
+                    self.connectionState = .offlineFallback
+                    self.lastServerEvent = "Фолбэк активен: \(error.localizedDescription)"
+                    self.lastPingDescription = "Нет ответа"
+                    self.scheduleReconnectIfNeeded()
+                } else {
+                    self.connectionState = .connected
+                    self.lastServerEvent = "Сокет активен"
+                    self.lastPingDescription = "OK (\(Self.timeNow()))"
+                }
+            }
+        }
+
+        listenLoop(task: task)
     }
 
-    func disconnect() {
-        isConnected = false
-        webSocketTask?.cancel(with: .goingAway, reason: nil)
+    func disconnect(cancelReconnect: Bool = true) {
+        if cancelReconnect {
+            reconnectTask?.cancel()
+            reconnectTask = nil
+        }
+        receiveTask?.cancel()
+        receiveTask = nil
+        webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
+        if cancelReconnect {
+            connectionState = .disconnected
+            lastServerEvent = "Отключено вручную"
+        }
     }
 
-    func sendMessage(_ message: TGMessage, completion: @escaping (Result<TGMessage, Error>) -> Void) {
-        guard let task = webSocketTask, isConnected else {
-            completion(.failure(URLError(.notConnectedToInternet)))
+    func sendChatMessage(text: String, toUsername: String, fromUsername: String, senderName: String) {
+        let payload: [String: Any] = [
+            "type": "message",
+            "to": toUsername,
+            "from": fromUsername,
+            "sender": senderName,
+            "text": text,
+            "timestamp": ISO8601DateFormatter().string(from: Date())
+        ]
+        sendJSON(payload, fallbackDescription: "Сообщение отправлено локально (очередь/офлайн)")
+    }
+
+    func sendTypingIndicator(toUsername: String, fromUsername: String) {
+        let payload: [String: Any] = [
+            "type": "typing",
+            "to": toUsername,
+            "from": fromUsername
+        ]
+        sendJSON(payload, fallbackDescription: "Индикатор печати")
+    }
+
+    func sendCallSignal(action: String, targetUsername: String, isVideo: Bool, fromUsername: String) {
+        let payload: [String: Any] = [
+            "type": "call_signal",
+            "action": action,
+            "to": targetUsername,
+            "from": fromUsername,
+            "isVideo": isVideo
+        ]
+        sendJSON(payload, fallbackDescription: "Сигнал звонка (\(action))")
+    }
+
+    private func sendJSON(_ dict: [String: Any], fallbackDescription: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let jsonString = String(data: data, encoding: .utf8),
+              let task = webSocketTask,
+              connectionState == .connected else {
+            lastServerEvent = fallbackDescription
             return
         }
 
-        do {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            let data = try encoder.encode(message)
-            guard let jsonString = String(data: data, encoding: .utf8) else {
-                completion(.failure(URLError(.cannotParseResponse)))
-                return
-            }
-
-            task.send(.string(jsonString)) { error in
-                DispatchQueue.main.async {
-                    if let error {
-                        completion(.failure(error))
-                    } else {
-                        var sentMsg = message
-                        sentMsg.deliveryState = .sent
-                        completion(.success(sentMsg))
-                    }
+        task.send(.string(jsonString)) { [weak self] error in
+            Task { @MainActor in
+                guard let self else { return }
+                if let error {
+                    self.lastServerEvent = "Ошибка отправки: \(error.localizedDescription)"
+                    self.connectionState = .offlineFallback
+                    self.scheduleReconnectIfNeeded()
+                } else {
+                    self.lastServerEvent = "Отправлено через WebSocket (\(Self.timeNow()))"
                 }
             }
-        } catch {
-            completion(.failure(error))
         }
     }
 
-    private func listen() {
-        webSocketTask?.receive { [weak self] result in
-            guard let self, self.isConnected else { return }
-
-            switch result {
-            case .success(.string(let text)):
-                if let data = text.data(using: .utf8) {
-                    self.handlePayloadData(data)
+    private func listenLoop(task: URLSessionWebSocketTask) {
+        receiveTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    let message = try await task.receive()
+                    guard let self else { return }
+                    await MainActor.run {
+                        self.connectionState = .connected
+                        self.lastServerEvent = "Получен пакет (\(Self.timeNow()))"
+                    }
+                    switch message {
+                    case .string(let text):
+                        self.handleIncomingText(text)
+                    case .data(let data):
+                        if let text = String(data: data, encoding: .utf8) {
+                            self.handleIncomingText(text)
+                        }
+                    @unknown default:
+                        break
+                    }
+                } catch {
+                    guard let self else { return }
+                    await MainActor.run {
+                        if !Task.isCancelled {
+                            self.connectionState = .offlineFallback
+                            self.lastServerEvent = "Соединение прервано — локальный режим"
+                            self.scheduleReconnectIfNeeded()
+                        }
+                    }
+                    break
                 }
-            case .success(.data(let data)):
-                self.handlePayloadData(data)
-            case .failure:
-                self.isConnected = false
-                return
-            @unknown default:
-                break
             }
-
-            self.listen()
         }
     }
 
-    private func handlePayloadData(_ data: Data) {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        if let envelope = try? decoder.decode(ServerEnvelope.self, from: data) {
-            DispatchQueue.main.async {
-                if envelope.type == "history", let list = envelope.messages {
-                    for msg in list {
-                        self.onIncomingMessage?(msg)
-                    }
-                } else if envelope.type == "message", let msg = envelope.message {
-                    self.onIncomingMessage?(msg)
-                }
-            }
+    private func handleIncomingText(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(IncomingSocketPayload.self, from: data) else {
             return
         }
-
-        if let directMsg = try? decoder.decode(TGMessage.self, from: data) {
-            DispatchQueue.main.async {
-                self.onIncomingMessage?(directMsg)
+        Task { @MainActor in
+            if decoded.type == "typing", let uname = decoded.username ?? decoded.sender {
+                self.onTypingReceived?(uname)
+            } else {
+                self.onMessageReceived?(decoded)
             }
         }
+    }
+
+    private func scheduleReconnectIfNeeded() {
+        guard autoReconnect else { return }
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            await MainActor.run {
+                if self.connectionState != .connected {
+                    self.connect()
+                }
+            }
+        }
+    }
+
+    private static func timeNow() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: Date())
     }
 }
