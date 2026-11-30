@@ -12,7 +12,7 @@ final class MessengerViewModel: ObservableObject {
     @Published var isConnected: Bool = false
     @Published var statusText: String = "Готов к подключению"
 
-    private var transport: WebSocketChatTransport?
+    private var transport: ChatTransportProtocol?
 
     init() {
         connect()
@@ -30,36 +30,26 @@ final class MessengerViewModel: ObservableObject {
         transport?.disconnect()
         statusText = "Подключение к серверу..."
 
-        let client = WebSocketChatTransport(serverURL: url)
-        client.onHistoryReceived = { [weak self] history in
-            Task { @MainActor in
-                self?.messages = history
-                self?.isConnected = true
-                self?.statusText = "В сети"
-            }
-        }
-        client.onMessageReceived = { [weak self] message in
-            Task { @MainActor in
-                if let existingIndex = self?.messages.firstIndex(where: { $0.id == message.id }) {
-                    self?.messages[existingIndex] = message
-                } else {
-                    self?.messages.append(message)
-                }
-                self?.isConnected = true
-                self?.statusText = "В сети"
-            }
-        }
-        client.onConnectionStateChanged = { [weak self] connected, info in
-            Task { @MainActor in
-                self?.isConnected = connected
-                self?.statusText = info ?? (connected ? "В сети" : "Отключено")
-            }
-        }
+        let author = senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Макс" : senderName
+        let user = TGUser(id: senderId, username: author)
 
+        let client = WebSocketChatTransport(serverURL: url)
         self.transport = client
-        client.connect()
-        isConnected = true
-        statusText = "Подключено (ожидание ответа)"
+        self.isConnected = true
+        self.statusText = "Подключено к \(targetString)"
+
+        client.connect(user: user) { [weak self] incoming in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isConnected = true
+                self.statusText = "В сети"
+                if let idx = self.messages.firstIndex(where: { $0.id == incoming.id }) {
+                    self.messages[idx] = incoming
+                } else {
+                    self.messages.append(incoming)
+                }
+            }
+        }
     }
 
     func sendMessage() {
@@ -67,19 +57,33 @@ final class MessengerViewModel: ObservableObject {
         guard !text.isEmpty else { return }
 
         let author = senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Макс" : senderName
-        let message = TGMessage(
-            id: UUID().uuidString,
+        let draft = TGMessage(
             chatId: chatId,
             senderId: senderId,
             senderName: author,
             text: text,
-            timestamp: Date(),
             deliveryState: .sending
         )
 
         inputText = ""
-        messages.append(message)
-        transport?.send(message: message)
+        messages.append(draft)
+
+        transport?.sendMessage(draft) { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                guard let idx = self.messages.firstIndex(where: { $0.id == draft.id }) else { return }
+                switch result {
+                case .success(let delivered):
+                    self.messages[idx] = delivered
+                    self.isConnected = true
+                    self.statusText = "В сети"
+                case .failure:
+                    self.messages[idx].deliveryState = .failed
+                    self.isConnected = false
+                    self.statusText = "Ошибка отправки (проверь сервер)"
+                }
+            }
+        }
     }
 
     deinit {
