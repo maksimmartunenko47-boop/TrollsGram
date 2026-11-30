@@ -18,3 +18,4 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.maksimmartunenko47.TrollsGram
         INFOPLIST_KEY_CFBundleDisplayName: TrollGram
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
