@@ -2,12 +2,12 @@ import SwiftUI
 
 @main
 struct TrollsGramApp: App {
-    @StateObject private var messengerViewModel = MessengerViewModel()
+    @StateObject private var viewModel = MessengerViewModel()
 
     var body: some Scene {
         WindowGroup {
-            RootMessengerView()
-                .environmentObject(messengerViewModel)
+            TrollsGramRootView()
+                .environmentObject(viewModel)
         }
     }
 }
