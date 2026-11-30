@@ -1,0 +1,27 @@
+workflows:
+  ios-ipa-build:
+    name: TrollsGram iOS IPA
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Archive iOS app
+        script: |
+          xcodebuild -project TrollsGram.xcodeproj \
+            -scheme TrollsGram \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath build/TrollsGram.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+      - name: Package IPA
+        script: |
+          mkdir -p build/ipa/Payload
+          cp -r build/TrollsGram.xcarchive/Products/Applications/*.app build/ipa/Payload/
+          cd build/ipa && zip -r ../TrollsGram.ipa Payload
+    artifacts:
+      - build/TrollsGram.ipa
