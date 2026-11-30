@@ -1,0 +1,20 @@
+name: TrollsGram
+options:
+  bundleIdPrefix: com.maksimmartunenko47
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  TrollsGram:
+    type: application
+    platform: iOS
+    sources:
+      - path: TrollsGramApp.swift
+      - path: Models.swift
+      - path: ChatTransportService.swift
+      - path: MessengerViewModel.swift
+      - path: Views.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maksimmartunenko47.TrollsGram
+        INFOPLIST_KEY_CFBundleDisplayName: TrollGram
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
